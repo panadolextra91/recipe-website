@@ -1,0 +1,160 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum RecipeStatus {
+  PENDING
+  APPROVED
+  DENIED
+}
+
+enum RecipeCategory {
+  KETO
+  VEGAN
+  VEGETARIAN
+  GLUTEN_FREE
+  DAIRY_FREE
+  LOW_CARB
+  HIGH_PROTEIN
+  PALEO
+  MEDITERRANEAN
+  ASIAN
+  MEXICAN
+  ITALIAN
+  DESSERT
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+  OTHER
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  username          String   @unique
+  password          String
+  role              UserRole @default(USER)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // User restrictions
+  bannedFromPosting Boolean  @default(false)
+  bannedFromComment Boolean  @default(false)
+  
+  // Relations
+  recipes           Recipe[]
+  comments          Comment[]
+  ratings           Rating[]
+  healthProfile     HealthProfile?
+  
+  @@map("users")
+}
+
+model Recipe {
+  id          String        @id @default(cuid())
+  title       String
+  description String        @db.Text
+  instructions String       @db.Text
+  prepTime    Int           // in minutes
+  cookTime    Int           // in minutes
+  servings    Int
+  category    RecipeCategory
+  status      RecipeStatus  @default(PENDING)
+  imageUrl    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  // Relations
+  authorId    String
+  author      User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  ingredients RecipeIngredient[]
+  comments    Comment[]
+  ratings     Rating[]
+  
+  @@map("recipes")
+}
+
+model Ingredient {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  recipes     RecipeIngredient[]
+  
+  @@map("ingredients")
+}
+
+model RecipeIngredient {
+  id            String    @id @default(cuid())
+  recipeId      String
+  ingredientId  String
+  quantity      String?   // e.g., "2 cups", "1 tsp"
+  recipe        Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient    Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  
+  @@unique([recipeId, ingredientId])
+  @@map("recipe_ingredients")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  
+  @@map("comments")
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  stars     Int      // 1-5
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, recipeId])
+  @@map("ratings")
+}
+
+model HealthProfile {
+  id              String   @id @default(cuid())
+  heartRate       Int?
+  bloodSugarLevel Float?
+  diseases        String[] // Array of disease names
+  allergies       String[] // Array of allergen names
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("health_profiles")
+}
+
